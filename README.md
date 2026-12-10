@@ -1,21 +1,42 @@
-# Refloww Rescue USB (rf-pcdiag-v4 — generic, one ISO for every shop)
+# Refloww PC Agent
 
-Shops **do not build anything**. Refloww builds `ReflowwRescue.iso` once (per agent version) and publishes it; a shop downloads it from PC Diagnostics → Downloads & setup and writes it to a USB stick with Rufus (or drops it on a Ventoy stick). At boot the stick asks for the 6-digit code from the ticket; the agent asks `refloww.app/api/pcdiag/resolve` which shop owns that code and pairs there. Nothing shop-specific is on the stick.
+Small Windows app (GUI) that connects a customer PC to a Refloww ticket so staff can run
+diagnostics, benchmarks and (manager-approved) commands from the **PC Diagnostics** page.
 
-## Building the ISO (Refloww, not shops)
-Either on a Windows PC with the ADK + WinPE add-on:
-```
-.\Make-ReflowwRescueUSB.ps1 -Agent C:\dl\ReflowwPcAgent.exe        # → out\ReflowwRescue.iso
-```
-or with the included GitHub Actions workflow (`.github/workflows/rescue-iso.yml`): installs the ADK via chocolatey on a Windows runner, builds, attaches the ISO + SHA-256 to a release. Then put the ISO at `public/downloads/ReflowwRescue.iso` on the platform or host it at refloww.io/bench and set the link in Settings (the tools page checks both).
+## Build (on your PC)
 
-Optional per-shop pin: `-Shop yourshop.refloww.app` bakes the host in and skips the resolver (for a shop on a custom domain the resolver still works — it returns whatever host the session was started on).
+1. Install the .NET 8 SDK once: `winget install Microsoft.DotNet.SDK.8`
+2. Double-click `build.bat` → `dist\ReflowwPcAgent.exe`
+3. Copy `dist\` to the tech USB (add `tools\smartctl.exe` if you want full SMART data).
+4. Optional: upload the exe to Refloww as `public/downloads/ReflowwPcAgent.exe` to show a
+   "Download agent" link on the pairing screen.
 
-## Agent requirements (source, ReflowwPcAgent)
-- read `agent.json` next to the exe: `cli`, `env`, `resolver` (default `refloww.app`), optional `shop`
-- `--cli` with no `--shop` and no `shop` in agent.json: prompt for the code first, `GET https://{resolver}/api/pcdiag/resolve?code=123456` → `{ok:true, host:"shop.refloww.app"}`; on `ok:false` (`unknown` / `ambiguous` / `throttled`) prompt for the shop address as before
-- send `env` in the pair payload
-- Windows PE has no `Get-Volume`-less quirks for PowerShell 5.1 once WinPE-PowerShell + StorageWMI are in the image (the script adds them)
+## Use
 
-## Limits
-- Wi-Fi in PE: unreliable; Ethernet or a USB-Ethernet adapter. BitLocker drives: unlock from free typing (manager PIN). Very new laptops may need a storage/NIC driver injected (`Add-WindowsDriver` before the dismount). Apple Silicon can't boot PE.
+1. Ticket → **💻 PC Diagnostics** → **Start session** → 6-digit code.
+2. On the customer PC run `ReflowwPcAgent.exe` (click **Yes** on the admin prompt).
+3. Enter the shop address once (saved to `agent.json` next to the exe), then type the code -
+   it connects as soon as the 6th digit is entered.
+4. The window lists every test or command the shop runs. Disconnect (or closing the window)
+   ends the session and tells the shop.
+5. Run tests from the library or **Run Full Diagnostic**. Free typing needs a manager PIN
+   (unlocks for 30 min; every command is logged with who ran it and who approved it).
+
+Command line (optional): `ReflowwPcAgent.exe --shop ace.refloww.app --code 123456` prefills and
+auto-connects. `--cli` runs a console version (for scripting/testing; on Windows run it from a
+terminal with `start /wait`).
+
+## Notes
+
+- Windows SmartScreen will warn because the exe isn't code-signed yet: **More info → Run anyway**.
+  A code-signing certificate removes that.
+- Nothing is installed. Close the window (or end the session in Refloww) and it's gone.
+  Temp files go to `%TEMP%\refloww-agent` and are deleted after each command.
+- The disk benchmark writes a 1 GB temp file to the Windows drive (less if space is tight)
+  and deletes it, even if stopped.
+- Everything that runs is printed in the agent window so the customer can see it.
+
+## Protocol (for reference)
+
+`POST {shop}/api/pcdiag/agent/{pair|poll|start|output|done|bye}`, JSON bodies,
+`X-Agent-Token` header after pairing. `poll` is a 20 s long-poll.
