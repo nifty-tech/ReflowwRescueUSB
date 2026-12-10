@@ -1,0 +1,36 @@
+name: Refloww PC Agent
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. agent-1.2.0)'
+        required: true
+        default: 'agent-1.2.0'
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Publish
+        shell: pwsh
+        env:
+          AVALONIA_TELEMETRY_OPTOUT: '1'
+        run: dotnet publish ReflowwPcAgent/ReflowwPcAgent.csproj -c Release -r win-x64 -o dist
+      - name: Checksum
+        shell: pwsh
+        run: (Get-FileHash dist\ReflowwPcAgent.exe -Algorithm SHA256).Hash | Set-Content dist\ReflowwPcAgent.exe.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ReflowwPcAgent-win-x64
+          path: |
+            dist/ReflowwPcAgent.exe
+            dist/ReflowwPcAgent.exe.sha256
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.tag }}
+          files: |
+            dist/ReflowwPcAgent.exe
+            dist/ReflowwPcAgent.exe.sha256
