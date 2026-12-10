@@ -26,8 +26,12 @@ jobs:
       - name: Checksum
         shell: pwsh
         run: (Get-FileHash dist\ReflowwPcAgent.exe -Algorithm SHA256).Hash | Set-Content dist\ReflowwPcAgent.exe.sha256
+      # Publishes to the PUBLIC releases-only repo when RELEASE_REPO (variable) + RELEASE_TOKEN (secret) are set,
+      # so shops can download without a login while this source repo stays private. Falls back to this repo.
       - uses: softprops/action-gh-release@v2
         with:
+          repository: ${{ vars.RELEASE_REPO || github.repository }}
+          token: ${{ secrets.RELEASE_TOKEN || github.token }}
           tag_name: ${{ github.event.inputs.tag }}
           files: |
             dist/ReflowwPcAgent.exe

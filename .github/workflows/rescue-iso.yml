@@ -30,7 +30,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           New-Item -ItemType Directory -Force agent | Out-Null
-          gh release download ${{ github.event.inputs.agent_tag }} --repo ${{ github.repository }} --pattern ReflowwPcAgent.exe --dir agent --clobber
+          $repo = '${{ vars.RELEASE_REPO }}'; if (-not $repo) { $repo = '${{ github.repository }}' }
+          $env:GH_TOKEN = '${{ secrets.RELEASE_TOKEN }}'; if (-not $env:GH_TOKEN) { $env:GH_TOKEN = '${{ github.token }}' }
+          gh release download ${{ github.event.inputs.agent_tag }} --repo $repo --pattern ReflowwPcAgent.exe --dir agent --clobber
           if (-not (Test-Path agent\ReflowwPcAgent.exe)) { throw 'ReflowwPcAgent.exe not found on release ${{ github.event.inputs.agent_tag }}' }
       - name: Fetch portable tools for the stick (Sysinternals, diskspd, BlueScreenView)
         shell: pwsh
@@ -52,8 +54,12 @@ jobs:
       - name: Checksum
         shell: pwsh
         run: (Get-FileHash out\ReflowwRescue.iso -Algorithm SHA256).Hash | Set-Content out\ReflowwRescue.iso.sha256
+      # Publishes to the PUBLIC releases-only repo when RELEASE_REPO (variable) + RELEASE_TOKEN (secret) are set,
+      # so shops can download without a login while this source repo stays private. Falls back to this repo.
       - uses: softprops/action-gh-release@v2
         with:
+          repository: ${{ vars.RELEASE_REPO || github.repository }}
+          token: ${{ secrets.RELEASE_TOKEN || github.token }}
           tag_name: ${{ github.event.inputs.tag }}
           files: |
             out/ReflowwRescue.iso
