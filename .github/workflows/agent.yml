@@ -26,12 +26,6 @@ jobs:
       - name: Checksum
         shell: pwsh
         run: (Get-FileHash dist\ReflowwPcAgent.exe -Algorithm SHA256).Hash | Set-Content dist\ReflowwPcAgent.exe.sha256
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ReflowwPcAgent-win-x64
-          path: |
-            dist/ReflowwPcAgent.exe
-            dist/ReflowwPcAgent.exe.sha256
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.tag }}
