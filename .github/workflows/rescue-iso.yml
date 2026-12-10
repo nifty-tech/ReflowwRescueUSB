@@ -1,0 +1,40 @@
+name: Refloww Rescue ISO
+on:
+  workflow_dispatch:
+    inputs:
+      agent_url:
+        description: 'URL of ReflowwPcAgent.exe (empty = agent/ReflowwPcAgent.exe in the repo)'
+        required: false
+        default: ''
+      tag:
+        description: 'Release tag (e.g. rescue-1.0.0)'
+        required: true
+        default: 'rescue-1.0.0'
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Windows ADK + WinPE add-on
+        shell: pwsh
+        run: |
+          choco install windows-adk-deploy -y --no-progress
+          choco install windows-adk-winpe -y --no-progress
+      - name: Fetch the agent
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force agent | Out-Null
+          if ('${{ github.event.inputs.agent_url }}' -ne '') { Invoke-WebRequest '${{ github.event.inputs.agent_url }}' -OutFile agent\ReflowwPcAgent.exe }
+          if (-not (Test-Path agent\ReflowwPcAgent.exe)) { throw 'agent/ReflowwPcAgent.exe missing' }
+      - name: Build ISO
+        shell: pwsh
+        run: .\rescue-usb\Make-ReflowwRescueUSB.ps1 -Agent agent\ReflowwPcAgent.exe -Out out
+      - name: Checksum
+        shell: pwsh
+        run: (Get-FileHash out\ReflowwRescue.iso -Algorithm SHA256).Hash | Set-Content out\ReflowwRescue.iso.sha256
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.tag }}
+          files: |
+            out/ReflowwRescue.iso
+            out/ReflowwRescue.iso.sha256
