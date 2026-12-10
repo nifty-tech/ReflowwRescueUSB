@@ -2,12 +2,12 @@ name: Refloww Rescue ISO
 on:
   workflow_dispatch:
     inputs:
-      agent_url:
-        description: 'URL of ReflowwPcAgent.exe (empty = agent/ReflowwPcAgent.exe in the repo)'
-        required: false
-        default: ''
+      agent_tag:
+        description: 'Release tag that holds ReflowwPcAgent.exe'
+        required: true
+        default: 'agent-1.2.0'
       tag:
-        description: 'Release tag (e.g. rescue-1.0.0)'
+        description: 'Release tag for the ISO (e.g. rescue-1.0.0)'
         required: true
         default: 'rescue-1.0.0'
 jobs:
@@ -24,12 +24,14 @@ jobs:
         run: |
           choco install windows-adk-deploy -y --no-progress
           choco install windows-adk-winpe -y --no-progress
-      - name: Fetch the agent
+      - name: Fetch the agent from the release
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           New-Item -ItemType Directory -Force agent | Out-Null
-          if ('${{ github.event.inputs.agent_url }}' -ne '') { Invoke-WebRequest '${{ github.event.inputs.agent_url }}' -OutFile agent\ReflowwPcAgent.exe }
-          if (-not (Test-Path agent\ReflowwPcAgent.exe)) { throw 'agent/ReflowwPcAgent.exe missing - add it to the repo or pass agent_url' }
+          gh release download ${{ github.event.inputs.agent_tag }} --repo ${{ github.repository }} --pattern ReflowwPcAgent.exe --dir agent --clobber
+          if (-not (Test-Path agent\ReflowwPcAgent.exe)) { throw 'ReflowwPcAgent.exe not found on release ${{ github.event.inputs.agent_tag }}' }
       - name: Build ISO
         shell: pwsh
         run: .\rescue-usb\Make-ReflowwRescueUSB.ps1 -Agent agent\ReflowwPcAgent.exe -Out out
