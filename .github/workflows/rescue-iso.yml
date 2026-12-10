@@ -13,8 +13,13 @@ on:
 jobs:
   build:
     runs-on: windows-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
       - name: Install Windows ADK + WinPE add-on
         shell: pwsh
         run: |
@@ -25,7 +30,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force agent | Out-Null
           if ('${{ github.event.inputs.agent_url }}' -ne '') { Invoke-WebRequest '${{ github.event.inputs.agent_url }}' -OutFile agent\ReflowwPcAgent.exe }
-          if (-not (Test-Path agent\ReflowwPcAgent.exe)) { throw 'agent/ReflowwPcAgent.exe missing' }
+          if (-not (Test-Path agent\ReflowwPcAgent.exe)) { throw 'agent/ReflowwPcAgent.exe missing - add it to the repo or pass agent_url' }
       - name: Build ISO
         shell: pwsh
         run: .\rescue-usb\Make-ReflowwRescueUSB.ps1 -Agent agent\ReflowwPcAgent.exe -Out out
