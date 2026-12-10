@@ -32,6 +32,20 @@ jobs:
           New-Item -ItemType Directory -Force agent | Out-Null
           gh release download ${{ github.event.inputs.agent_tag }} --repo ${{ github.repository }} --pattern ReflowwPcAgent.exe --dir agent --clobber
           if (-not (Test-Path agent\ReflowwPcAgent.exe)) { throw 'ReflowwPcAgent.exe not found on release ${{ github.event.inputs.agent_tag }}' }
+      - name: Fetch portable tools for the stick (Sysinternals, diskspd, BlueScreenView)
+        shell: pwsh
+        run: |
+          $t = 'rescue-usb\tools'; New-Item -ItemType Directory -Force $t | Out-Null
+          $wc = New-Object Net.WebClient; $wc.Headers.Add('User-Agent', 'Mozilla/5.0 ReflowwRescue')
+          $wc.DownloadFile('https://live.sysinternals.com/autorunsc64.exe', "$t\autorunsc64.exe")
+          $wc.DownloadFile('https://live.sysinternals.com/sigcheck64.exe', "$t\sigcheck64.exe")
+          $rel = Invoke-RestMethod 'https://api.github.com/repos/microsoft/diskspd/releases/latest' -Headers @{ 'User-Agent' = 'ReflowwRescue' }
+          $zip = ($rel.assets | Where-Object { $_.name -match '\.zip$' } | Select-Object -First 1).browser_download_url
+          $wc.DownloadFile($zip, 'diskspd.zip'); Expand-Archive diskspd.zip diskspd -Force
+          Copy-Item (Get-ChildItem diskspd -Recurse -Filter diskspd.exe | Where-Object { $_.FullName -match 'amd64' } | Select-Object -First 1).FullName "$t\diskspd.exe"
+          $wc.DownloadFile('https://www.nirsoft.net/utils/bluescreenview-x64.zip', 'bsv.zip'); Expand-Archive bsv.zip bsv -Force
+          Copy-Item (Get-ChildItem bsv -Recurse -Filter BlueScreenView.exe | Select-Object -First 1).FullName "$t\BlueScreenView.exe"
+          Get-ChildItem $t | Select-Object Name, Length
       - name: Build ISO
         shell: pwsh
         run: .\rescue-usb\Make-ReflowwRescueUSB.ps1 -Agent agent\ReflowwPcAgent.exe -Out out
