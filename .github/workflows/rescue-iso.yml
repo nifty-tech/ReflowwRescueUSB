@@ -16,7 +16,9 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        shell: pwsh
+        run: git clone --depth 1 --branch ${{ github.ref_name }} https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git .
       - name: Install Windows ADK + WinPE add-on
         shell: pwsh
         run: |
