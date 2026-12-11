@@ -8,7 +8,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>ReflowwPcAgent</AssemblyName>
     <RootNamespace>Refloww.PcAgent</RootNamespace>
-    <Version>1.1.0</Version>
+    <Version>1.3.0</Version>
     <Product>Refloww PC Agent</Product>
     <Company>Refloww</Company>
     <InvariantGlobalization>true</InvariantGlobalization>

@@ -5,11 +5,11 @@ on:
       agent_tag:
         description: 'Release tag that holds ReflowwPcAgent.exe'
         required: true
-        default: 'agent-1.2.0'
+        default: 'agent-1.3.0'
       tag:
-        description: 'Release tag for the ISO (e.g. rescue-1.0.0)'
+        description: 'Release tag for the ISO (e.g. rescue-1.1.0)'
         required: true
-        default: 'rescue-1.0.0'
+        default: 'rescue-1.1.0'
 jobs:
   build:
     runs-on: windows-latest

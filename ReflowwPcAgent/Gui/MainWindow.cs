@@ -96,6 +96,17 @@ public sealed class MainWindow : Window
         var header = BuildHeader();
         DockPanel.SetDock(header, Dock.Top);
         root.Children.Add(header);
+        if (App.Rescue)
+        {
+            // Rescue USB: there is no desktop behind us, so fill the screen and keep the familiar card centred
+            Title = "Refloww Rescue";
+            WindowState = WindowState.Maximized;
+            SystemDecorations = SystemDecorations.None;
+            var bar = BuildRescueBar();
+            DockPanel.SetDock(bar, Dock.Bottom);
+            root.Children.Add(bar);
+            _host.Width = 520; _host.HorizontalAlignment = HorizontalAlignment.Center;
+        }
         root.Children.Add(_host);
         Content = root;
 
@@ -160,7 +171,7 @@ public sealed class MainWindow : Window
             Child = new TextBlock { Text = "R", Foreground = Brushes.White, FontWeight = FontWeight.Bold, FontSize = 15, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
         });
         title.Children.Add(new TextBlock { Text = "Refloww", Foreground = Brushes.White, FontWeight = FontWeight.Bold, FontSize = 16, VerticalAlignment = VerticalAlignment.Center });
-        title.Children.Add(new TextBlock { Text = "PC Agent", Foreground = Brush.Parse("#94A3B8"), FontSize = 16, VerticalAlignment = VerticalAlignment.Center });
+        title.Children.Add(new TextBlock { Text = App.Rescue ? "Rescue" : "PC Agent", Foreground = Brush.Parse("#94A3B8"), FontSize = 16, VerticalAlignment = VerticalAlignment.Center });
 
         var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         g.Children.Add(title);
@@ -168,6 +179,56 @@ public sealed class MainWindow : Window
         Grid.SetColumn(ver, 1);
         g.Children.Add(ver);
         return new Border { Background = Pal.Header, Padding = new Thickness(20, 14), Child = g };
+    }
+
+    // ─── Rescue USB bottom bar: network status + the things a desktop would normally give you ──────────
+    TextBlock _netText = null!;
+    Ellipse _netDot = null!;
+
+    Control BuildRescueBar()
+    {
+        _netDot = new Ellipse { Width = 10, Height = 10, Fill = Pal.Faint, VerticalAlignment = VerticalAlignment.Center };
+        _netText = new TextBlock { Text = "Checking the network…", FontSize = 13, Foreground = Pal.Muted, VerticalAlignment = VerticalAlignment.Center };
+        var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+        left.Children.Add(_netDot); left.Children.Add(_netText);
+
+        var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        var cmd = SecondaryButton("Command Prompt"); cmd.Click += (_, _) => Launch("cmd.exe", "");
+        var reboot = SecondaryButton("Restart"); reboot.Click += (_, _) => Launch("wpeutil.exe", "reboot");
+        var off = SecondaryButton("Shut down"); off.Click += (_, _) => Launch("wpeutil.exe", "shutdown");
+        right.Children.Add(cmd); right.Children.Add(reboot); right.Children.Add(off);
+
+        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        g.Children.Add(left); Grid.SetColumn(right, 1); g.Children.Add(right);
+
+        void Tick()
+        {
+            string ip = "";
+            try
+            {
+                foreach (var ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
+                {
+                    if (ni.OperationalStatus != System.Net.NetworkInformation.OperationalStatus.Up || ni.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Loopback) continue;
+                    foreach (var a in ni.GetIPProperties().UnicastAddresses)
+                        if (a.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && !a.Address.ToString().StartsWith("169.254.")) { ip = a.Address.ToString(); break; }
+                    if (ip != "") break;
+                }
+            }
+            catch { }
+            _netDot.Fill = ip != "" ? Pal.Green : Pal.Red;
+            _netText.Text = ip != "" ? "Network connected · " + ip : "No network — plug in an Ethernet cable (Wi-Fi rarely works from a rescue stick)";
+        }
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        timer.Tick += (_, _) => Tick();
+        Opened += (_, _) => { Tick(); timer.Start(); };
+        Closed += (_, _) => timer.Stop();
+
+        return new Border { Background = Brushes.White, BorderBrush = Pal.Border, BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(20, 10), Child = g };
+    }
+
+    static void Launch(string exe, string args)
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe, args) { UseShellExecute = false }); } catch { }
     }
 
     // ─── Connect screen ─────────────────────────────────────────────────
@@ -224,7 +285,9 @@ public sealed class MainWindow : Window
         outer.Children.Add(Card(s));
         outer.Children.Add(new TextBlock
         {
-            Text = "Your repair shop can run diagnostics only while this window is open and connected. Everything they run is listed here.",
+            Text = App.Rescue
+                ? "Rescue mode: this PC was started from the Refloww Rescue USB. Type the code from the ticket and the shop console takes it from there."
+                : "Your repair shop can run diagnostics only while this window is open and connected. Everything they run is listed here.",
             FontSize = 12, Foreground = Pal.Faint, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 0),
         });
 

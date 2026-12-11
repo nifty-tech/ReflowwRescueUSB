@@ -1,0 +1,21 @@
+name: Build check
+# Compiles the agent on every push that touches it, so a broken build is caught before a release is cut. Publishes nothing.
+on:
+  push:
+    branches: [main]
+    paths: ['ReflowwPcAgent/**', '.github/workflows/build-check.yml']
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        shell: pwsh
+        run: git clone --depth 1 --branch ${{ github.ref_name }} https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git .
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Build
+        shell: pwsh
+        env:
+          AVALONIA_TELEMETRY_OPTOUT: '1'
+        run: dotnet build ReflowwPcAgent/ReflowwPcAgent.csproj -c Release -r win-x64 --nologo
